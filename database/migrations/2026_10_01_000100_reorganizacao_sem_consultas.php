@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Postgres;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +56,10 @@ return new class extends Migration
             $table->string('nome', 150)->default('')->after('id');
         });
 
-        DB::statement('UPDATE medicos m JOIN users u ON u.id = m.user_id SET m.nome = u.name');
+        // 07/12/2026: o PostgreSQL escreve o UPDATE com JOIN de outro jeito (App\Support\Postgres).
+        DB::statement(Postgres::ativo()
+            ? 'UPDATE medicos m SET nome = u.name FROM users u WHERE u.id = m.user_id'
+            : 'UPDATE medicos m JOIN users u ON u.id = m.user_id SET m.nome = u.name');
 
         Schema::table('medicos', function (Blueprint $table) {
             // A FK sai ANTES de apagar as contas: ela é cascadeOnDelete e
@@ -68,7 +72,11 @@ return new class extends Migration
 
         DB::table('users')->where('tipo', 'medico')->delete();
 
-        DB::statement("ALTER TABLE users MODIFY tipo ENUM('paciente', 'clinica', 'admin') NOT NULL DEFAULT 'paciente'");
+        if (Postgres::ativo()) {
+            Postgres::trocarEnum('users', 'tipo', ['paciente', 'clinica', 'admin'], 'paciente');
+        } else {
+            DB::statement("ALTER TABLE users MODIFY tipo ENUM('paciente', 'clinica', 'admin') NOT NULL DEFAULT 'paciente'");
+        }
 
         // ---- 3. Todo local é de uma clínica/hospital ----
         DB::table('locais')->whereNull('clinica_id')->delete();

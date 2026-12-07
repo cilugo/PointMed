@@ -68,7 +68,11 @@ class BuscaController extends Controller
                     ->whereColumn('vinculos.medico_id', 'medicos.id')
                     ->where('vinculos.aceita_particular', true)
                     ->whereIn('vinculos.id', Vinculo::publicos()->select('vinculos.id'))])
-                ->orderByRaw('menor_faixa IS NULL')->orderBy('menor_faixa'))
+                // Sem faixa vai para o fim. 07/12/2026: o PostgreSQL não aceita
+                // "apelido IS NULL" no ORDER BY, mas tem o NULLS LAST.
+                ->when(\App\Support\Postgres::ativo(),
+                    fn ($q) => $q->orderByRaw('menor_faixa ASC NULLS LAST'),
+                    fn ($q) => $q->orderByRaw('menor_faixa IS NULL')->orderBy('menor_faixa')))
             ->when($ordem === 'nome', fn ($q) => $q->orderBy('medicos.nome'))
             ->when($ordem === 'avaliacao', fn ($q) => $q->orderByDesc('media_avaliacoes')->orderByDesc('total_avaliacoes'))
             ->paginate(12)

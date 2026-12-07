@@ -37,7 +37,7 @@ class TelasAdminTest extends TestCase
     {
         $admin = User::where('email', 'admin@facilmed.test')->first();
 
-        $this->comoAdmin()->get('/admin/usuarios?tipo=usuário')
+        $this->comoAdmin()->get('/admin/usuarios?tipo=usuario')
             ->assertOk()->assertSee('ana@facilmed.test')->assertDontSee('contato@vidaplena.test');
 
         // Médico não tem conta desde 01/10: nem aparece como tipo no filtro.
@@ -89,6 +89,16 @@ class TelasAdminTest extends TestCase
             ->assertSee('Clínica Vida Plena')
             ->assertSee('41.100.002/0001-30')
             ->assertDontSee('Santa Clara');
+    }
+
+    /** 07/12/2026: no PostgreSQL do site, LIKE diferencia maiúscula; a busca do admin não pode. */
+    public function test_buscas_do_admin_ignoram_maiusculas(): void
+    {
+        $this->comoAdmin()->get('/admin/clinicas?busca=vIDA pLENA')
+            ->assertOk()->assertSee('Clínica Vida Plena')->assertDontSee('Santa Clara');
+
+        $this->comoAdmin()->get('/admin/usuarios?busca=ANA@FACILMED')
+            ->assertOk()->assertSee('ana@facilmed.test')->assertDontSee('marcos@facilmed.test');
     }
 
     public function test_especialidades_cria_edita_e_recusa_slug_repetido(): void

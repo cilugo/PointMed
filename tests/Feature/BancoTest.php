@@ -14,10 +14,14 @@ class BancoTest extends TestCase
     private function espera23000(callable $fn, string $msg): void
     {
         try {
-            $fn();
+            // Dentro de um savepoint: no PostgreSQL, um erro "estraga" a transação do
+            // teste inteira (25P02) até voltar ao savepoint. No MariaDB não muda nada.
+            \Illuminate\Support\Facades\DB::transaction($fn);
             $this->fail("O banco aceitou: {$msg}");
         } catch (QueryException $e) {
-            $this->assertSame('23000', $e->getCode(), $msg);
+            // 23xxx = "violação de integridade". O MariaDB devolve 23000 para tudo;
+            // o PostgreSQL (site no ar desde 07/12/2026) diz qual: 23514 CHECK, 23505 UNIQUE...
+            $this->assertStringStartsWith('23', (string) $e->getCode(), $msg);
         }
     }
 

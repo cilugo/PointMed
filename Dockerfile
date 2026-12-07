@@ -11,11 +11,13 @@ FROM php:8.3-apache
 # Extensões do PHP que o Laravel/FacilMed usam + ferramentas do Composer.
 # 12/10/2026: gd (com jpeg e webp) e exif - a foto de perfil é regravada para
 # tirar os metadados do celular, como o GPS (App\Support\FotoDePerfil).
+# 07/12/2026: pdo_pgsql (e libpq-dev) - o banco do site passou para o PostgreSQL
+# do Aiven. O pdo_mysql fica: o código continua funcionando no MySQL também.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip libzip-dev libicu-dev \
-       libpng-dev libjpeg62-turbo-dev libwebp-dev \
+       libpng-dev libjpeg62-turbo-dev libwebp-dev libpq-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
-    && docker-php-ext-install pdo_mysql zip intl bcmath gd exif \
+    && docker-php-ext-install pdo_mysql pdo_pgsql zip intl bcmath gd exif \
     && a2enmod rewrite headers \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 

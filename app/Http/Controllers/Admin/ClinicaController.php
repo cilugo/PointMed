@@ -14,7 +14,7 @@ class ClinicaController extends Controller
             'clinicas' => Clinica::with('user', 'locais:id,clinica_id,nome,tipo,cidade,uf,ativo')
                 ->withCount('locais')
                 ->when($request->busca, fn ($q, $b) => $q->where(fn ($s) => $s
-                    ->where('nome_fantasia', 'like', "%{$b}%")->orWhere('razao_social', 'like', "%{$b}%")))
+                    ->whereLike('nome_fantasia', "%{$b}%")->orWhereLike('razao_social', "%{$b}%")))
                 ->orderBy('nome_fantasia')
                 ->paginate(20)
                 ->withQueryString(),

@@ -24,9 +24,8 @@ services:
       # --- Segredos (preenchidos no painel do Render) ---
       - key: APP_KEY          # chave do Laravel: "base64:...."
         sync: false
-      - key: DB_URL           # "Service URI" do MySQL no Aiven
-        sync: false
-      - key: MYSQL_CA_CERT    # texto do "CA certificate" do Aiven
+      # 07/12/2026: PostgreSQL grátis do Aiven (o MySQL grátis do Aiven acabou em 21/12/2026).
+      - key: DB_URL           # "Service URI" do PostgreSQL no Aiven ("postgres://...?sslmode=require")
         sync: false
       # 01/10/2026 — e-mail de verdade (README §2.7). Sem a chave, fica no log.
       - key: BREVO_API_KEY    # Brevo → SMTP & API → API keys ("xkeysib-...")
@@ -60,7 +59,7 @@ services:
       - key: LOG_CHANNEL
         value: stderr        # logs aparecem na aba "Logs" do Render
       - key: DB_CONNECTION
-        value: mysql
+        value: pgsql         # 07/12/2026 (era mysql)
       - key: SESSION_DRIVER
         value: database
       - key: CACHE_STORE

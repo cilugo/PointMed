@@ -25,8 +25,10 @@ case "${APP_KEY:-}" in
         ;;
 esac
 
-# 2. Certificado do banco (Aiven exige conexão segura). O texto do
+# 2. Certificado do banco MySQL (Aiven exige conexão segura). O texto do
 #    certificado vem da variável MYSQL_CA_CERT e vira um arquivo.
+#    07/12/2026: com o PostgreSQL não precisa: o "?sslmode=require" do DB_URL
+#    já obriga a conexão segura. Fica para quem usar MySQL.
 if [ -n "$MYSQL_CA_CERT" ]; then
     printf '%s\n' "$MYSQL_CA_CERT" > /tmp/mysql-ca.pem
     export MYSQL_ATTR_SSL_CA=/tmp/mysql-ca.pem

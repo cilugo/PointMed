@@ -67,7 +67,18 @@ return new class extends Migration
          *
          * Vai como DB::statement porque o Blueprint nao gera coluna
          * virtual com CASE.
+         *
+         * 07/12/2026: no PostgreSQL (site no ar) a mesma trava é um índice
+         * único PARCIAL — só vale para consulta não cancelada. A tabela saiu
+         * em 01/10; isto só existe para a migration rodar até o fim.
          */
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX uq_consulta_horario_ativo
+                ON consultas (medico_id, data_consulta, horario) WHERE status <> 'cancelada'");
+
+            return;
+        }
+
         DB::statement("
             ALTER TABLE consultas
             ADD COLUMN horario_ativo TIME

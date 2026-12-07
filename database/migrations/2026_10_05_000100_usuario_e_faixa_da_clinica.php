@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Postgres;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,23 @@ return new class extends Migration
         DB::statement('ALTER TABLE locais ADD CONSTRAINT chk_local_faixa CHECK (faixa_preco IS NULL OR faixa_preco BETWEEN 1 AND 4)');
 
         // Mesmos limites de App\Support\FaixaDePreco::LIMITES (200 / 350 / 500).
-        DB::statement("
+        // 07/12/2026: no PostgreSQL o UPDATE com JOIN é escrito com FROM (App\Support\Postgres).
+        if (Postgres::ativo()) {
+            DB::statement("
+                UPDATE locais l SET faixa_preco = CASE
+                    WHEN m.media <= 200 THEN 1
+                    WHEN m.media <= 350 THEN 2
+                    WHEN m.media <= 500 THEN 3
+                    ELSE 4 END
+                FROM (
+                    SELECT v.local_id, AVG(p.valor) AS media
+                    FROM precos p JOIN vinculos v ON v.id = p.vinculo_id
+                    WHERE p.ativo = true
+                    GROUP BY v.local_id
+                ) m
+                WHERE m.local_id = l.id
+            ");
+        } else DB::statement("
             UPDATE locais l
             JOIN (
                 SELECT v.local_id, AVG(p.valor) AS media
@@ -57,9 +74,15 @@ return new class extends Migration
         Schema::dropIfExists('precos');
 
         // ---- 1. Paciente → usuário ----
-        DB::statement("ALTER TABLE users MODIFY tipo ENUM('paciente', 'usuario', 'clinica', 'admin') NOT NULL DEFAULT 'usuario'");
-        DB::table('users')->where('tipo', 'paciente')->update(['tipo' => 'usuario']);
-        DB::statement("ALTER TABLE users MODIFY tipo ENUM('usuario', 'clinica', 'admin') NOT NULL DEFAULT 'usuario'");
+        if (Postgres::ativo()) {
+            Postgres::trocarEnum('users', 'tipo', ['paciente', 'usuario', 'clinica', 'admin'], 'usuario');
+            DB::table('users')->where('tipo', 'paciente')->update(['tipo' => 'usuario']);
+            Postgres::trocarEnum('users', 'tipo', ['usuario', 'clinica', 'admin'], 'usuario');
+        } else {
+            DB::statement("ALTER TABLE users MODIFY tipo ENUM('paciente', 'usuario', 'clinica', 'admin') NOT NULL DEFAULT 'usuario'");
+            DB::table('users')->where('tipo', 'paciente')->update(['tipo' => 'usuario']);
+            DB::statement("ALTER TABLE users MODIFY tipo ENUM('usuario', 'clinica', 'admin') NOT NULL DEFAULT 'usuario'");
+        }
 
         Schema::rename('pacientes', 'usuarios');
         Schema::rename('paciente_planos', 'usuario_planos');

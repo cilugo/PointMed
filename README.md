@@ -144,8 +144,8 @@ precisa dele. Sem o `composer.lock` na `main`, o site online para de atualizar.
 ### 2.7 No servidor (Render + Aiven) — site no ar
 
 O sistema fica publicado em **https://pointmed.onrender.com** — **Render** (serviço `pointmed`,
-conta do projeto, desde 02/11/2026) com o banco **MySQL no Aiven** (`pointmed-mysql`, plano Free,
-conta do projeto). Os dois são grátis e nenhum pede cartão. O endereço antigo
+conta do projeto, desde 02/11/2026) com o banco **PostgreSQL no Aiven** (`pointmed-pg`, plano Free,
+conta do projeto, desde 07/12/2026 — antes era o MySQL `pointmed-mysql`; ver §6, 07/12). Os dois são grátis e nenhum pede cartão. O endereço antigo
 (facilmed.onrender.com, conta do Sidney) sai do ar depois da conferência da migração (§6, 02/11). **Cada push na `main` atualiza o site** em uns 5 minutos — ⚠ só depois que o segredo `RENDER_DEPLOY_HOOK` do GitHub tiver o hook do serviço `pointmed` (§6, pendências); até lá, o push atualiza o site antigo e o novo se publica em Render → pointmed → **Manual Deploy**. Se o build der erro, a versão
 anterior continua no ar.
 
@@ -171,14 +171,13 @@ contas passam para a senha nova e quem estava logado nelas cai fora. **Sem a var
 ficam com uma senha aleatória (ninguém entra) e a aba **Logs** avisa. Na máquina de cada um e nos
 testes nada muda: continua `facilmed2026`.
 
-**Por que MySQL no Aiven e não o Postgres do Render?** O banco do grupo é o MariaDB do XAMPP
-(mesma família do MySQL), as migrations usam recursos dele (`CHECK`, `ENUM`) e o Postgres grátis do
-Render é apagado depois de 30 dias.
+**Por que PostgreSQL no Aiven (07/12/2026)?** O Aiven encerrou o MySQL grátis em 21/12/2026 (desliga
+e apaga os dados). O PostgreSQL grátis do Aiven continua sem prazo e sem cartão; o Postgres grátis do
+Render é apagado depois de 30 dias. O código funciona nos dois bancos: no XAMPP continua o MariaDB.
 
 **Montar do zero (só uma vez):**
-1. **Aiven** — em aiven.io, crie conta → *Create service* → **MySQL** → plano **Free**. Quando ficar
-   *Running*, na página do serviço copie o **Service URI** (`mysql://avnadmin:...`) e, em
-   *CA certificate*, clique em **Show** e copie o texto inteiro (de `-----BEGIN` até `END-----`).
+1. **Aiven** — em aiven.io, crie conta → *Create service* → **PostgreSQL** → plano **Free**. Quando
+   ficar *Running*, na página do serviço copie o **Service URI** (`postgres://avnadmin:...?sslmode=require`).
 2. **Render** — em render.com, entre com o GitHub → **New → Blueprint** → escolha o repositório
    `cilugo/PointMed` (era `cilugo/FacilMed`; o GitHub redireciona o nome antigo. Se não aparecer, clique em
    *Configure GitHub* e libere o acesso). O Render lê o
@@ -186,8 +185,7 @@ Render é apagado depois de 30 dias.
    - `APP_KEY`: a chave do Laravel. Mais fácil (02/11/2026): em Environment → *Add variable* →
      **Generated secret**, com o nome `APP_KEY` — o Render cria um valor aleatório e o `entrypoint.sh`
      transforma em chave válida. Também serve uma `base64:...` de `php artisan key:generate --show`.
-   - `DB_URL`: o *Service URI* do Aiven.
-   - `MYSQL_CA_CERT`: o texto do certificado do Aiven.
+   - `DB_URL`: o *Service URI* do Aiven (com o `?sslmode=require` do fim).
    - `DEMO_PASSWORD`: a senha das contas de demonstração no site (mínimo 8, **nunca** `facilmed2026`).
 3. **Apply**. O primeiro build leva uns 5–10 minutos. O endereço aparece no topo
    (`https://facilmed-xxxx.onrender.com`). Aba **Logs** mostra os erros, se houver.
@@ -449,7 +447,31 @@ conta, segurança, "Esqueci minha senha", travas do banco e as telas. Rodam no b
 > Esta seção é a "passagem de bastão" entre quem trabalha no projeto (pessoas e IAs).
 > **Atualize ao terminar cada etapa.**
 
-**Atualizado em 05/11/2026.**
+**Atualizado em 07/12/2026.**
+
+**07/12 — banco do site passa para o PostgreSQL** (feito com o Claude, pedido do Sidney).
+- **Por quê:** o site estava fora do ar desde 03/12 — o Aiven desligou o MySQL grátis por falta de uso,
+  e o servidor não liga sem banco. E o Aiven **encerra o MySQL grátis em 21/12/2026** (desliga e apaga
+  dados e backups). O PostgreSQL grátis do Aiven não tem esse prazo.
+- **Dados:** o banco novo começa vazio e o boot recria a demonstração (as 9 contas da §3, médicos,
+  convênios). Perde-se só o que foi cadastrado direto no site.
+- **Código:** o site continua 100% online, como antes. Nada muda no XAMPP: o código funciona no MySQL/
+  MariaDB e no PostgreSQL. As migrations antigas com comando só do MySQL (`MODIFY ENUM`,
+  `UPDATE ... JOIN`, coluna virtual) ganharam a versão PostgreSQL ao lado (`App\Support\Postgres`); o
+  comando do MySQL ficou igual. Exceção consciente à regra "migration aplicada não se edita": no MySQL
+  nada muda, e no PostgreSQL o banco é novo. Os `down()` continuam só do MySQL (nunca use rollback).
+- **Diferenças que apareceram:** no PostgreSQL o `LIKE` diferencia maiúscula — as buscas do admin
+  passaram a `whereLike` (teste novo); a ordem "por faixa" da busca usa `NULLS LAST`; o `BancoTest`
+  aceita os códigos de erro do PostgreSQL (23514, 23505) e roda cada tentativa num savepoint. Acentos
+  contam no PostgreSQL ("jose" não acha "José" na busca do admin).
+- **Servidor:** `Dockerfile` com `pdo_pgsql`; `render.yaml` com `DB_CONNECTION=pgsql`; a
+  `MYSQL_CA_CERT` não é mais usada (o `?sslmode=require` do `DB_URL` já obriga conexão segura).
+- **Testes no PostgreSQL:** `tests/bootstrap.php` cria o banco de testes também no PostgreSQL quando
+  `DB_CONNECTION=pgsql`. Conferido: **174 testes** passando no PostgreSQL 16 e no MariaDB 10.11; boot do
+  Render simulado (banco vazio → seed → 9 contas com a `DEMO_PASSWORD`; 2º boot não duplica); todas as
+  telas abertas logado como admin, clínica e usuário.
+- **Depois de puxar (XAMPP):** nada. Nenhuma migration nova.
+
 
 **05/11 — revisão geral depois da migração** (feito com o Claude, pedido do Sidney: "revisa todo o
 projeto"). Conferido: `migrate:fresh --seed` limpo e **173 testes** passando (MariaDB, PHP 8.3); nenhuma
@@ -503,7 +525,7 @@ relatório "PointMed — Migrar o site para a conta do projeto"). **Concluído e
   `DEMO_PASSWORD` vale; `facilmed2026` não), `ADMIN_EMAIL` vazio (sem admin extra, de propósito).
 
 *Variáveis do Render (só os nomes — valores ficam no painel):* `APP_KEY` (Generated secret),
-`DB_URL`, `MYSQL_CA_CERT`, `DEMO_PASSWORD`, `BREVO_API_KEY`, `MAIL_FROM_ADDRESS`
+`DB_URL`, `MYSQL_CA_CERT` (sem uso desde 07/12), `DEMO_PASSWORD`, `BREVO_API_KEY`, `MAIL_FROM_ADDRESS`
 (pointmedprojeto@gmail.com) e as fixas do `render.yaml`.
 
 *Falta (nada disso afeta o site no ar)*

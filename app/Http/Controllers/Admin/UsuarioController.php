@@ -78,9 +78,10 @@ class UsuarioController extends Controller
             'usuarios'  => User::query()
                 ->where('status', $status)
                 ->when($tipo, fn ($q, $t) => $q->where('tipo', $t))
+                // whereLike (07/12/2026): sem diferença de maiúscula também no PostgreSQL do site.
                 ->when($busca, fn ($q, $b) => $q->where(fn ($s) => $s
-                    ->where('name', 'like', "%{$b}%")
-                    ->orWhere('email', 'like', "%{$b}%")))
+                    ->whereLike('name', "%{$b}%")
+                    ->orWhereLike('email', "%{$b}%")))
                 ->when($situacao === 'bloqueadas', fn ($q) => $q->orderByDesc('bloqueado_em'))
                 ->when($situacao === 'excluidas', fn ($q) => $q->orderByDesc('excluida_em'))
                 ->latest()
